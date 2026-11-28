@@ -45,9 +45,9 @@ export function Home({ data, now, go, openAdd, openSettings, openEdit }) {
 
   return html`<main class="screen" tabindex="-1">
     <header class="top"><div><div class="secondary">${greeting(now.getHours())}</div><h1>החודש שלך ב${month}</h1></div>
-      <button class="icon-btn" aria-label="הגדרות" onClick=${openSettings}><${Icon} name="settings" color="var(--text2)" /></button></header>
+      <button class="icon-btn" data-tour="settings" aria-label="הגדרות" onClick=${openSettings}><${Icon} name="settings" color="var(--text2)" /></button></header>
 
-    <section class="note" aria-label="יתרה">
+    <section class="note" data-tour="balance" aria-label="יתרה">
       <${Guilloche} />
       <div class="watermark" aria-hidden="true">₪</div><div class="holo" aria-hidden="true" />
       <div class="note-body">
@@ -65,9 +65,9 @@ export function Home({ data, now, go, openAdd, openSettings, openEdit }) {
       </div>
     </section>
 
-    <button class="quick-add" onClick=${openAdd}><${Icon} name="edit" size=${20} color="var(--accent)" /><span>מה הוצאת? למשל: קפה ומאפה 32</span></button>
+    <button class="quick-add" data-tour="quick" onClick=${openAdd}><${Icon} name="edit" size=${20} color="var(--accent)" /><span>מה הוצאת? למשל: קפה ומאפה 32</span></button>
 
-    <div><${SectionTitle} title="תקציבים" action=${html`<${LinkButton} onClick=${() => go('plan')}>לתכנון</${LinkButton}>`} />
+    <div data-tour="budgets"><${SectionTitle} title="תקציבים" action=${html`<${LinkButton} onClick=${() => go('plan')}>לתכנון</${LinkButton}>`} />
       ${statuses.length === 0 ? html`<button class="glass wide row" onClick=${() => go('plan')}><${Icon} name="bell" color="var(--accent)" />הגדר תקציב חודשי וקבל התראה ב-80%</button>`
         : html`<div class="hscroll">${statuses.map((b) => html`<button class="glass budget-mini" onClick=${() => go('plan')}>
             <${Ring} value=${b.ratio} color=${STATE[b.state].color}><span class="small num dark">${Math.round(b.ratio * 100)}%</span></${Ring}>
@@ -86,7 +86,7 @@ export function Home({ data, now, go, openAdd, openSettings, openEdit }) {
       ${top.length ? top.map((sh) => html`<${ShareRow} share=${sh} onClick=${() => go('stats', sh.category)} />`) : html`<${Empty}>עוד אין הוצאות החודש. הוסף הוצאה ראשונה בכפתור הפלוס.</${Empty}>`}
     </${Flat}>
 
-    <${Flat}><${SectionTitle} title="14 הימים האחרונים" />
+    <${Flat} data-tour="chart"><${SectionTitle} title="14 הימים האחרונים" />
       ${sel == null ? html`<${Readout} caption="סה״כ ב-14 הימים" value=${shekel(total14)} trailing=${`${shekel(total14 / 14)} ליום בממוצע`} />`
         : html`<${Readout} caption=${dayName(last14[sel].d, sel)} value=${shekel(last14[sel].v)} />`}
       <${ScrubBars} values=${last14.map((x) => x.v)} labels=${last14.map((x) => String(x.d.getDate()))} longLabels=${last14.map((x, i) => dayName(x.d, i))}
@@ -425,7 +425,7 @@ export function RecurringForm({ data, now, onSave }) {
 }
 
 // ---------------- Settings ----------------
-export function Settings({ data, store, snack, installed, now }) {
+export function Settings({ data, store, snack, installed, now, startTour }) {
   const s = data.settings; const [confirm, setConfirm] = useState(false); const file = useRef();
   const toggleNotif = async (on) => {
     if (on && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) { /* ignore */ } }
@@ -467,6 +467,8 @@ export function Settings({ data, store, snack, installed, now }) {
       <div class="small">הניקוי מוחק רק את נתוני הדמו. מה שהזנת בעצמך נשאר.</div></div>
     <div class="glass group"><h2 class="sub">מחיקה</h2>
       <button class="secondary-btn bad" onClick=${() => { if (confirm) { store.deleteAll(); setConfirm(false); snack('כל הנתונים נמחקו'); } else setConfirm(true); }}>${confirm ? 'לחץ שוב כדי למחוק הכול לצמיתות' : 'מחיקת כל הנתונים'}</button></div>
+    <div class="glass group"><h2 class="sub">עזרה</h2>
+      <button class="secondary-btn" onClick=${startTour}>סיור באפליקציה</button></div>
     <div class="glass group"><h2 class="sub">אודות</h2>
       <a class="link" href="accessibility.html">הצהרת נגישות ופרטיות</a>
       <a class="link" href="LICENSE.txt">רישיון ופרטים משפטיים</a>

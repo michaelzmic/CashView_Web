@@ -174,22 +174,46 @@ const bar = (x, w, bottom, h) => { if (h <= 0.5) return ''; const r = Math.min(4
 /**
  * Touch handling for charts, built to respond on the first touch (as in Android 1.2):
  * - the slot under the finger is selected on press, and follows the finger sideways;
- * - a vertical swipe is left to the page (touch-action: pan-y) and the previous selection comes back;
+ * - the first real movement decides: sideways locks the page (no scrolling until the finger lifts),
+ *   mostly vertical hands the gesture to the page scroll and the previous selection comes back;
  * - a quick tap on the already-selected slot clears it.
- * Arrow keys move the selection for keyboard users.
+ * Touch uses native touch events (a non-passive touchmove is the only way to stop the scroll on iPhone);
+ * the mouse uses pointer events; arrow keys move the selection for keyboard users.
  */
 function useScrub(count, selected, onSelect) {
-  const g = useRef(null); const sel = useRef(selected); sel.current = selected;
-  const at = (e) => { const r = e.currentTarget.getBoundingClientRect(); return Math.max(0, Math.min(count - 1, Math.floor(((e.clientX - r.left) / r.width) * count))); };
+  const st = useRef({}); st.current = { count, selected, onSelect };
+  const g = useRef(null);
+  const idx = (el, x) => { const r = el.getBoundingClientRect(), n = st.current.count; return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
+  const touch = useMemo(() => ({
+    start(e) {
+      const s = st.current; if (!s.count || e.touches.length > 1) { g.current = null; return; }
+      const t = e.touches[0], i = idx(e.currentTarget, t.clientX);
+      g.current = { before: s.selected, first: i, x: t.clientX, y: t.clientY, mode: null }; s.onSelect(i);
+    },
+    move(e) {
+      const s = g.current; if (!s) return;
+      const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+      if (!s.mode) {
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+        s.mode = Math.abs(dx) >= Math.abs(dy) * 0.7 ? 'x' : 'y';
+        if (s.mode === 'y') { g.current = null; st.current.onSelect(s.before); return; } // the page scroll wins
+      }
+      if (e.cancelable) e.preventDefault();
+      st.current.onSelect(idx(e.currentTarget, t.clientX));
+    },
+    end() { const s = g.current; g.current = null; if (s && !s.mode && s.before === s.first) st.current.onSelect(null); },
+    cancel() { const s = g.current; g.current = null; if (s && s.mode !== 'x') st.current.onSelect(s.before); },
+  }), []);
+  const mouse = (f) => (e) => { if (e.pointerType === 'touch') return; f(e); };
   return {
-    onPointerDown: (e) => { if (e.button > 0 || !count) return; const i = at(e); g.current = { before: sel.current, first: i, moved: false, x: e.clientX }; onSelect(i); },
-    onPointerMove: (e) => { const s = g.current; if (!s) return; if (Math.abs(e.clientX - s.x) > 4) s.moved = true; if (s.moved) onSelect(at(e)); },
-    onPointerUp: () => { const s = g.current; g.current = null; if (s && !s.moved && s.before === s.first) onSelect(null); },
-    onPointerCancel: () => { const s = g.current; g.current = null; if (s) onSelect(s.before); },
-    onPointerLeave: (e) => { if (e.pointerType === 'mouse') g.current = null; },
+    touch,
+    onPointerDown: mouse((e) => { if (e.button > 0 || !count) return; const i = idx(e.currentTarget, e.clientX); g.current = { before: selected, first: i, moved: false, x: e.clientX }; onSelect(i); }),
+    onPointerMove: mouse((e) => { const s = g.current; if (!s) return; if (Math.abs(e.clientX - s.x) > 4) s.moved = true; if (s.moved) onSelect(idx(e.currentTarget, e.clientX)); }),
+    onPointerUp: mouse(() => { const s = g.current; g.current = null; if (s && !s.moved && s.before === s.first) onSelect(null); }),
+    onPointerLeave: mouse(() => { g.current = null; }),
     onKeyDown: (e) => {
       if (!count) return;
-      const cur = sel.current ?? (e.key === 'ArrowLeft' ? count : -1);
+      const cur = selected ?? (e.key === 'ArrowLeft' ? count : -1);
       const next = { ArrowRight: cur + 1, ArrowLeft: cur - 1, Home: 0, End: count - 1, Escape: null }[e.key];
       if (next === undefined) return;
       e.preventDefault(); onSelect(next == null ? null : Math.max(0, Math.min(count - 1, next)));
@@ -198,9 +222,17 @@ function useScrub(count, selected, onSelect) {
 }
 
 /** Wraps an interactive chart: a focusable slider for keyboard and screen readers, the drawing itself hidden from them. */
-const ChartBox = ({ refEl, label, valueText, count, selected, handlers, children }) => html`
+function ChartBox({ refEl, label, valueText, count, selected, handlers, children }) {
+  useEffect(() => {
+    const el = refEl.current, t = handlers.touch; if (!el) return;
+    el.addEventListener('touchstart', t.start, { passive: true }); el.addEventListener('touchmove', t.move, { passive: false });
+    el.addEventListener('touchend', t.end); el.addEventListener('touchcancel', t.cancel);
+    return () => { el.removeEventListener('touchstart', t.start); el.removeEventListener('touchmove', t.move); el.removeEventListener('touchend', t.end); el.removeEventListener('touchcancel', t.cancel); };
+  }, []);
+  return html`
   <div ref=${refEl} class="chart" tabindex="0" role="slider" aria-label=${label} aria-valuemin="0" aria-valuemax=${Math.max(0, count - 1)}
     aria-valuenow=${selected ?? undefined} aria-valuetext=${valueText} onKeyDown=${handlers.onKeyDown}>${children}</div>`;
+}
 
 /** Single-series bars (per day or per month). The selected bar is solid, the rest fade; a dashed line marks the average. */
 export function ScrubBars({ values, labels, longLabels, selected, onSelect, color = 'var(--expense-bar)', average, today, height = 170, description }) {
@@ -213,7 +245,7 @@ export function ScrubBars({ values, labels, longLabels, selected, onSelect, colo
   const avgY = average > 0 ? bottom - (average / max) * (bottom - top) : null;
   return html`<${ChartBox} refEl=${ref} label=${description} valueText=${vt} count=${n} selected=${selected} handlers=${hd}>
     <${SrTable} caption=${description} head=${['', 'סכום']} rows=${values.map((v, i) => [(longLabels || labels)[i], shekel(v)])} />
-    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" ...${hd} onKeyDown=${undefined}>
+    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" onPointerDown=${hd.onPointerDown} onPointerMove=${hd.onPointerMove} onPointerUp=${hd.onPointerUp} onPointerLeave=${hd.onPointerLeave}>
       <line x1="0" x2=${w} y1=${bottom} y2=${bottom} class="gridline" />
       ${values.map((v, i) => { const x = i * slot + (slot - bw) / 2, on = selected == null || selected === i;
         const c = selected === i || (i === today && selected == null) ? 'var(--accent)' : color;
@@ -240,7 +272,7 @@ export function ScrubPace({ current, previous, length, selected, onSelect, budge
   const vt = selected != null ? `${dayLabel(selected)}: ${current[selected] != null ? shekel(current[selected]) : '—'}${previous[selected] != null ? `, בתקופה הקודמת ${shekel(previous[selected])}` : ''}` : 'לבחירה: חיצים ימינה ושמאלה';
   const by = budget > 0 ? pt(0, budget)[1] : null;
   return html`<${ChartBox} refEl=${ref} label="קצב מצטבר מול התקופה הקודמת" valueText=${vt} count=${span} selected=${selected} handlers=${hd}>
-    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" ...${hd} onKeyDown=${undefined}>
+    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" onPointerDown=${hd.onPointerDown} onPointerMove=${hd.onPointerMove} onPointerUp=${hd.onPointerUp} onPointerLeave=${hd.onPointerLeave}>
       <defs><linearGradient id="cumfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".2" /><stop offset="1" stop-color="var(--accent)" stop-opacity="0" /></linearGradient></defs>
       ${[1, 2, 3].map((k) => { const y = bottom - ((bottom - top) * k) / 3; return html`<line x1="0" x2=${w} y1=${y} y2=${y} class="gridline" />`; })}
       ${by != null && html`<line x1="0" x2=${w} y1=${by} y2=${by} class="budgetline" /><text x="0" y=${Math.max(10, by - 3)} class="axis tiny bad-fill">תקציב ${short(budget)}</text>`}
@@ -264,7 +296,7 @@ export function CashFlowChart({ months, selected, onSelect }) {
   const vt = selected != null ? `${months[selected].long}: הכנסות ${shekel(months[selected].income)}, הוצאות ${shekel(months[selected].expenses)}` : 'לבחירה: חיצים ימינה ושמאלה';
   return html`<${ChartBox} refEl=${ref} label="הכנסות מול הוצאות בחודשים האחרונים" valueText=${vt} count=${n} selected=${selected} handlers=${hd}>
     <${SrTable} caption="הכנסות מול הוצאות לפי חודש" head=${['חודש', 'הכנסות', 'הוצאות']} rows=${months.map((x) => [x.long, shekel(x.income), shekel(x.expenses)])} />
-    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" ...${hd} onKeyDown=${undefined}>
+    <svg width=${w} height=${h} dir="ltr" aria-hidden="true" class="scrub" onPointerDown=${hd.onPointerDown} onPointerMove=${hd.onPointerMove} onPointerUp=${hd.onPointerUp} onPointerLeave=${hd.onPointerLeave}>
       <line x1="0" x2=${w} y1=${bottom} y2=${bottom} class="gridline" />
       ${months.map((x, i) => { const cx = i * slot + slot / 2, dim = selected != null && selected !== i, net = x.income - x.expenses; return html`
         ${selected === i && html`<rect x=${i * slot + 2} y="0" width=${slot - 4} height=${h} rx="10" fill="var(--track)" />`}

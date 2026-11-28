@@ -10,6 +10,7 @@ const defaultSettings = () => ({
   backupReminder: true,  // a banner on the first open of a new month
   lastBackupAt: 0,       // when a backup was last saved or shared
   reminderMonth: -1,     // the month the reminder was last shown or dismissed
+  tourDone: false,       // the first-run tour was finished or skipped (existing users see it once too)
 });
 const empty = () => ({ transactions: [], goals: [], recurring: [], rules: [], savings: [], deposits: [], alerts: [], nextId: 1, settings: defaultSettings() });
 

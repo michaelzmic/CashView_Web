@@ -329,3 +329,14 @@ svg .good-fill { fill: var(--good); } svg .bad-fill { fill: var(--bad); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .snackbar button { color: #A24A31; } }
 :root[data-theme="dark"] .holo { opacity: .35; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .holo { opacity: .35; } }
+
+/* tour */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-dim { position: absolute; inset: 0; background: var(--scrim-strong); }
+.tour-hole { position: absolute; border-radius: 18px; box-shadow: 0 0 0 9999px var(--scrim-strong); outline: 2px solid var(--accent); transition: all .25s ease; pointer-events: none; }
+.tour-bubble { position: absolute; inset-inline: 14px; max-width: 520px; margin: 0 auto; background: var(--sheet); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 34px -10px rgba(0, 0, 0, .45); }
+.tour-bubble:focus { outline: none; }
+.tour-actions { gap: 8px; }
+.tour-actions .secondary-btn { min-height: 44px; padding: 0 14px; }
+.small-primary { margin: 0; min-height: 44px; padding: 0 20px; }
+:root { --scrim-strong: rgba(42, 30, 34, .62); }
