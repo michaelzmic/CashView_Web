@@ -154,7 +154,9 @@ export function AddForm({ data, now, onSave, onLearn, initialText = '', autoFocu
     const day = when === 'today' ? now : when === 'yesterday' ? D.addDays(now, -1) : (() => { const [y, mo, d] = other.split('-').map(Number); return new Date(y, mo - 1, d, now.getHours(), now.getMinutes()); })();
     // A manual choice is remembered, so next time the same words are filed correctly.
     if (!isIncome && catOverride != null && catOverride !== suggestion.category && p.description !== D.NO_DESCRIPTION) onLearn?.(p.description, category);
-    onSave({ amount: p.amount, description: p.description, category, isIncome, timestamp: day.getTime(), note: note.trim(), tags: D.joinTags(p.tags) });
+    // Tags can be typed in the note too: there they become real tags and leave the note text.
+    const [noteText, noteTags] = D.extractTags(note);
+    onSave({ amount: p.amount, description: p.description, category, isIncome, timestamp: day.getTime(), note: noteText, tags: D.joinTags([...p.tags, ...noteTags]) });
   };
   const pickText = (v) => { setText(v); input.current?.focus(); };
   return html`<div class="form">
@@ -177,7 +179,7 @@ export function AddForm({ data, now, onSave, onLearn, initialText = '', autoFocu
     ${!isIncome && html`<h2 class="sub">קטגוריה</h2><${CategoryGrid} categories=${D.EXPENSE_CATEGORIES} value=${category} onChange=${setCat} auto=${catOverride == null && !!description} />`}
     ${!showNote ? html`<button class="link start" onClick=${() => setShowNote(true)}>+ הוספת הערה או #תגית</button>`
       : html`<label class="lbl">הערה<textarea class="field area" rows="2" value=${note} onInput=${(e) => setNote(e.target.value)} /></label>
-        <div class="small">תגיות כותבים בשדה למעלה, למשל: מלון 900 #חופשה_באילת</div>`}
+        <div class="small">אפשר לכתוב כאן או בשדה למעלה #תגית, למשל #חופשה_באילת</div>`}
     <h2 class="sub">מתי</h2>
     <${Segmented} options=${[['today', 'היום'], ['yesterday', 'אתמול'], ['other', 'תאריך אחר']]} value=${when} onChange=${setWhen} label="מתי" />
     ${when === 'other' && html`<input type="date" class="field" value=${other} max=${isoDate(now)} onInput=${(e) => setOther(e.target.value)} aria-label="תאריך" />`}
@@ -205,7 +207,7 @@ export function EditForm({ tx, onSave, onDelete }) {
     <${Segmented} options=${[[false, 'הוצאה'], [true, 'הכנסה']]} value=${isIncome} onChange=${setIncome} label="סוג" />
     ${!isIncome && html`<h2 class="sub">קטגוריה</h2><${CategoryGrid} categories=${D.EXPENSE_CATEGORIES} value=${category} onChange=${setCat} />`}
     <button class="primary" disabled=${!valid} onClick=${() => onSave({ ...tx, description: description.trim(), amount: a, isIncome, category: isIncome ? D.INCOME : category,
-      note: note.trim(), tags: D.joinTags(tags.split(/[\s,]+/)) })}>שמור שינויים</button>
+      note: D.extractTags(note)[0], tags: D.joinTags([...tags.split(/[\s,]+/), ...D.extractTags(note)[1]]) })}>שמור שינויים</button>
     <button class="secondary-btn bad" onClick=${() => onDelete(tx)}>מחק תנועה</button>
   </div>`;
 }
