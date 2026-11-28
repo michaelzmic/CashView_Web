@@ -1,5 +1,5 @@
 // Offline cache: every app file is precached; bump VERSION on each release.
-const VERSION = 'cashview-1.6.2';
+const VERSION = 'cashview-1.6.3';
 const FILES = ['./', 'index.html', 'accessibility.html', 'app.css', 'manifest.webmanifest', 'LICENSE.txt',
   'js/app.js', 'js/domain.js', 'js/classifier.js', 'js/lexicon.js', 'js/store.js', 'js/ui.js', 'js/screens.js', 'js/stats.js', 'js/tour.js', 'js/icons.js',
   'vendor/htm-preact.js', 'fonts/assistant_400.woff2', 'fonts/assistant_600.woff2', 'fonts/assistant_700.woff2', 'fonts/assistant_800.woff2',
