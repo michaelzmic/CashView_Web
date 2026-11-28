@@ -53,12 +53,16 @@ const groupBy = (l, key) => { const g = new Map(); for (const x of l) { const k 
 // ---------- tags ----------
 /** Tags are stored like the Android app: comma-separated, without '#'. */
 export const tagList = (tx) => (tx.tags ? tx.tags.split(',').map((t) => t.trim()).filter(Boolean) : []);
-export const joinTags = (tags) => [...new Set(tags.map((t) => t.trim().replace(/^#/, '')).filter(Boolean))].join(',');
-const TAG_RE = /#([\p{L}\p{N}_]+)/gu;
+export const joinTags = (tags) => [...new Set(tags.map((t) => t.trim().replace(/^[#＃]+|[#＃]+$/g, '')).filter(Boolean))].join(',');
+// "#עבודה", "# עבודה" (space before a word), "#חופשה-באילת", full-width "＃", and "עבודה#" (the # typed after the word, easy in Hebrew).
+const TAG_RE = /[#＃](?:\s(?=\p{L}))?([\p{L}\p{N}_-]*[\p{L}\p{N}_])/gu;
+const TRAILING_TAG_RE = /(?<![\p{L}\p{N}_#＃-])(\p{L}[\p{L}\p{N}_-]*)[#＃](?![\p{L}\p{N}_])/gu;
 /** "#חופשה_באילת" → tag "חופשה_באילת"; the tags are removed from the text. Duplicates are dropped. */
 export function extractTags(input) {
-  const tags = [...new Set([...input.matchAll(TAG_RE)].map((x) => x[1]))];
-  return [input.replace(TAG_RE, ' ').replace(/\s+/g, ' ').trim(), tags];
+  const tags = [];
+  let text = input.replace(TAG_RE, (_, t) => { tags.push(t); return ' '; });
+  text = text.replace(TRAILING_TAG_RE, (_, t) => { tags.push(t); return ' '; });
+  return [text.replace(/[#＃]/g, ' ').replace(/\s+/g, ' ').trim(), [...new Set(tags)]];
 }
 export const allTags = (txs) => [...new Set([...txs].sort((a, b) => b.timestamp - a.timestamp).flatMap(tagList))];
 export function tagSummary(tag, txs) {

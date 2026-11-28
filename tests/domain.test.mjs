@@ -25,6 +25,15 @@ test('tags are parsed out of the entry', () => {
   const r2 = D.parse('#עבודה קפה 18'); assert.equal(r2.description, 'קפה'); assert.deepEqual(r2.tags, ['עבודה']);
   assert.deepEqual(D.parse('קפה 18').tags, []);
   assert.equal(D.joinTags(['#a', ' b', 'a', '']), 'a,b');
+  const t = (s) => { const r = D.parse(s); return [r.description, r.tags]; };
+  assert.deepEqual(t('קפה 18 # עבודה'), ['קפה', ['עבודה']]);
+  assert.deepEqual(t('קפה 18 עבודה#'), ['קפה', ['עבודה']]);
+  assert.deepEqual(t('מלון 900 #חופשה-באילת'), ['מלון', ['חופשה-באילת']]);
+  assert.deepEqual(t('קפה 18 ＃עבודה'), ['קפה', ['עבודה']]);
+  assert.deepEqual(t('קפה 18 #עבודה#פגישה'), ['קפה', ['עבודה', 'פגישה']]);
+  assert.deepEqual(t('קפה # 18'), ['קפה', []]);
+  assert.equal(D.parse('קפה # 18').amount, 18);
+  assert.equal(D.joinTags(['a#', '＃b']), 'a,b');
 });
 
 test('income words are whole words', () => {
