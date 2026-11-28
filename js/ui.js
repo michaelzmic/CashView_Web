@@ -106,7 +106,13 @@ export function Sheet({ onClose, children, title }) {
     const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k);
     document.body.classList.add('locked');
     box.current?.focus({ preventScroll: true });       // screen readers start reading at the dialog
+    // iPhone: the keyboard covers the page instead of shrinking it. Fit the sheet to the visible area above
+    // the keyboard, so everything in it can still be scrolled to while typing.
+    const vv = window.visualViewport;
+    const fit = () => { const w = box.current?.parentElement; if (!w || !vv) return; w.style.height = vv.height + 'px'; w.style.top = vv.offsetTop + 'px'; };
+    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit();
     return () => {
+      vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit);
       document.removeEventListener('keydown', k);
       if (!document.querySelector('.sheet-wrap ~ .sheet-wrap, .sheet-wrap .sheet-wrap')) document.body.classList.remove('locked');
       // After the page behind the sheet is no longer inert (next tick), not before.

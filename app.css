@@ -344,3 +344,6 @@ svg .good-fill { fill: var(--good); } svg .bad-fill { fill: var(--bad); }
 input, select, textarea, .field, .lbl .field, .select select, .small-select select { font-size: max(16px, 1em); }
 .lbl .field { font-size: 16px; font-weight: 400; color: var(--text); }
 .select select, .small-select select { font-size: 16px; }
+/* The sheet sits inside the visible area (set from visualViewport while the keyboard is open). */
+.sheet-wrap { inset: auto 0 auto 0; top: 0; height: 100dvh; }
+.sheet { max-height: calc(100% - 12px); }
