@@ -109,10 +109,20 @@ export function Sheet({ onClose, children, title }) {
     // iPhone: the keyboard covers the page instead of shrinking it. Fit the sheet to the visible area above
     // the keyboard, so everything in it can still be scrolled to while typing.
     const vv = window.visualViewport;
-    const fit = () => { const w = box.current?.parentElement; if (!w || !vv) return; w.style.height = vv.height + 'px'; w.style.top = vv.offsetTop + 'px'; };
+    const fit = () => {
+      const sheet = box.current, w = sheet?.parentElement; if (!w || !vv) return;
+      w.style.height = vv.height + 'px'; w.style.top = vv.offsetTop + 'px';
+      // Fallback for any browser where the sheet still ends up under the keyboard: add that much room at the bottom,
+      // so everything can be scrolled above it.
+      sheet.style.paddingBottom = '';
+      const hidden = sheet.getBoundingClientRect().bottom - (vv.offsetTop + vv.height);
+      if (hidden > 1) sheet.style.paddingBottom = `calc(${hidden}px + 24px)`;
+    };
+    const onFocus = (e) => { if (e.target.matches?.('input, textarea')) setTimeout(fit, 300); };
+    box.current?.addEventListener('focusin', onFocus);
     vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit();
     return () => {
-      vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit);
+      vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); box.current?.removeEventListener('focusin', onFocus);
       document.removeEventListener('keydown', k);
       if (!document.querySelector('.sheet-wrap ~ .sheet-wrap, .sheet-wrap .sheet-wrap')) document.body.classList.remove('locked');
       // After the page behind the sheet is no longer inert (next tick), not before.

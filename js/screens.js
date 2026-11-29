@@ -475,6 +475,7 @@ export function Settings({ data, store, snack, installed, now, startTour }) {
       <a class="link" href="accessibility.html">הצהרת נגישות ופרטיות</a>
       <a class="link" href="LICENSE.txt">רישיון ופרטים משפטיים</a>
     </div>
+    <p class="small">גרסה 1.6.5</p>
     <p class="small">CashView שומרת הכול רק בטלפון שלך. אין שרת, אין חשבון ואין פרסומות.</p>
   </div>`;
 }
